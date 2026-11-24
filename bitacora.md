@@ -7,3 +7,42 @@ producto   Texto (String) Nombre del producto vendido.
 ciudad   Texto (String) Ciudad asociada al cliente o a la venta.
 cantidad   Número (Number) Número de unidades vendidas del producto en la transacción.
 precio   Número (Number) Precio unitario del producto en pesos colombianos.
+
+# Pruebas de funciones analíticas
+
+Se probaron las funciones con las 12 ventas, con un arreglo de una venta (`id: 1`) y con un arreglo vacío. `valorVenta` recibe un registro, no un arreglo; por eso se probó aplicándola a cada registro con `map`. Si el arreglo está vacío, el resultado de ese mapeo es `[]`.
+
+| Función | Arreglo completo | Una venta (id 1) | Arreglo vacío |
+|---|---:|---:|---:|
+| `valorVenta` aplicada con `map` | `[84000, 26000, 95000, 42000, 135000, 52000, 120000, 84000, 90000, 168000, 95000, 78000]` | `[84000]` | `[]` |
+| `valorVentas` | `1069000` | `84000` | `0` |
+| `totalVendido` | `1069000` | `84000` | `0` |
+| `unidadesVendidas` | `23` | `2` | `0` |
+| `ventaMayor` | Venta `id: 10` ($168000) | Venta `id: 1` ($84000) | `null` (no hay registro mayor) |
+| `ticketPromedio` | `$89083.33` | `$84000` | `0` |
+| `ventasporCiudad` | 6 grupos: Medellin (4), Bogota (3), cali (1), Bogotá (1), Cali (2), Pereira (1) | `{ Medellin: [id 1] }` | `{}` |
+
+Para el promedio, se usa el valor total dividido entre el número de transacciones. Con cero transacciones se devuelve `0`, evitando dividir entre cero. Las ciudades se agrupan respetando exactamente mayúsculas y tildes escritas en los datos.
+
+## Trazas manuales
+
+La tabla recorre los registros en orden. El valor de cada venta se calcula como `cantidad × precio`; la columna de total suma esos valores y la de mayor conserva la transacción de mayor valor vista hasta ese punto.
+
+| ID | Cálculo del valor | Valor de venta ($) | Total acumulado ($) | Mayor hasta el momento |
+|---:|---|---:|---:|---:|
+| 1 | 2 × 42000 | 84000 | 84000 | 1 ($84000) |
+| 2 | 1 × 26000 | 26000 | 110000 | 1 ($84000) |
+| 3 | 1 × 95000 | 95000 | 205000 | 3 ($95000) |
+| 4 | 1 × 42000 | 42000 | 247000 | 3 ($95000) |
+| 5 | 3 × 45000 | 135000 | 382000 | 5 ($135000) |
+| 6 | 2 × 26000 | 52000 | 434000 | 5 ($135000) |
+| 7 | 1 × 120000 | 120000 | 554000 | 5 ($135000) |
+| 8 | 2 × 42000 | 84000 | 638000 | 5 ($135000) |
+| 9 | 2 × 45000 | 90000 | 728000 | 5 ($135000) |
+| 10 | 4 × 42000 | 168000 | 896000 | 10 ($168000) |
+| 11 | 1 × 95000 | 95000 | 991000 | 10 ($168000) |
+| 12 | 3 × 26000 | 78000 | 1069000 | 10 ($168000) |
+
+La traza manual da un total de `$1069000` y una venta mayor con `id: 10` por `$168000`; coincide con `valorVentas(ventas)`, `totalVendido(ventas)` y `ventaMayor(ventas)` comprobados por el programa. El promedio también coincide: `$1069000 ÷ 12 = $89083.33` (aproximado).
+
+Las pruebas automatizadas se ejecutan con `node src/analitica.test.js`.
