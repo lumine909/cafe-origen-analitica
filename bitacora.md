@@ -46,3 +46,33 @@ La tabla recorre los registros en orden. El valor de cada venta se calcula como 
 La traza manual da un total de `$1069000` y una venta mayor con `id: 10` por `$168000`; coincide con `valorVentas(ventas)`, `totalVendido(ventas)` y `ventaMayor(ventas)` comprobados por el programa. El promedio también coincide: `$1069000 ÷ 12 = $89083.33` (aproximado).
 
 Las pruebas automatizadas se ejecutan con `node src/analitica.test.js`.
+
+# Preguntas de análisis por función
+
+Para documentar el razonamiento de cada función se describen las cinco preguntas de trabajo: qué se recorre, qué se filtra, qué se transforma, qué se acumula y cómo se agrupa.
+
+| Función | ¿Qué recorro? | ¿Qué filtro? | ¿Qué transformo? | ¿Qué acumulo? | ¿Cómo agrupo? |
+|---|---|---|---|---|---|
+| `valorVenta(venta)` | Un registro de venta | Nada | Cantidad por precio unitario | Nada; devuelvo el valor individual | No agrupa |
+| `valorVentas(ventas)` | Todas las ventas con un ciclo `for...of` | Nada | Cada venta mediante `valorVenta` | La suma de los valores individuales | No agrupa |
+| `totalVendido(ventas)` | Todas las ventas con un ciclo `for...of` | Nada | Cada venta mediante `valorVenta` | El total vendido | No agrupa |
+| `unidadesVendidas(ventas)` | Todas las ventas con un ciclo `for...of` | Nada | Cada registro a su cantidad | La cantidad total de unidades | No agrupa |
+| `ventaMayor(ventas)` | Todas las ventas con un ciclo `for...of` | La venta cuyo valor supera al mayor registrado | Cada venta a `cantidad × precio` | El registro de mayor valor encontrado | No agrupa |
+| `ticketPromedio(ventas)` | El arreglo completo, indirectamente mediante `valorVentas` | Los arreglos vacíos para evitar dividir entre cero | La suma total a una división por cantidad de ventas | El promedio por venta | No agrupa |
+| `ventasporCiudad(ventas)` | Todas las ventas con un ciclo `for...of` | Nada | Cada venta a una entrada asociada a su ciudad | Los registros de venta | Por el nombre exacto de `venta.ciudad` |
+| `totalVendidoM(ventas)` | Todas las ventas con `reduce` | Nada | Cada venta mediante `valorVenta` | El total vendido | No agrupa |
+| `unidadesVendidasM(ventas)` | Todas las ventas con `reduce` | Nada | Cada registro a su cantidad | La cantidad total de unidades | No agrupa |
+| `ventasPorCiudadM(ventas)` | Todas las ventas con `reduce` | Nada | Cada venta a una entrada asociada a su ciudad | Los registros de cada grupo | Por el nombre exacto de `venta.ciudad` |
+| `totalPorCiudad(ventas)` | Todas las ventas con un ciclo `for...of` | Nada | La ciudad mediante `.trim()` y el registro mediante `valorVenta` | El dinero vendido por ciudad | Por ciudad normalizada quitando espacios extremos |
+| `topProductosPorValor(ventas, k)` | Todas las ventas y luego el arreglo convertido con `Object.entries` | Actualmente no se aplica un filtro, y `k` debe usarse al tomar los primeros elementos | Cada venta a su producto y a su valor individual | El valor total generado por cada producto | Por el nombre exacto de `venta.producto` |
+
+# Resultado de la ejecución de verificar.js
+
+Se ejecutó `node src\verificar.js` desde la carpeta raíz.
+
+- `Total vendido`: OK
+- `Unidades vendidas`: OK
+- `Ventas por ciudad`: OK
+- `Total por ciudad`: no llegó a comparar; el programa terminó con `ReferenceError: totalPorCiudad is not defined`
+
+La causa observable en el estado actual es que `verificar.js` no importa `totalPorCiudad` ni `totalPorCiudadM` en su desestructuración. Además, `totalPorCiudadM` todavía no está implementado ni exportado en `analitica.js`. El resultado completo no puede confirmarse como “OK” hasta definir y exportar la versión con métodos e importar ambas funciones del par.

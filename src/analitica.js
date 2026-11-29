@@ -43,6 +43,8 @@ function ticketPromedio(ventas) {
     return valorVentas(ventas) / ventas.length;
 }
 
+
+
 function ventasporCiudad(ventas) {
     const ventasPorCiudad = {};
     for (const venta of ventas) {
@@ -54,6 +56,24 @@ function ventasporCiudad(ventas) {
     return ventasPorCiudad;
 }
 
+function totalVendidoM(ventas) {
+    return ventas.reduce((total, venta) => total + valorVenta(venta), 0);
+}
+
+function unidadesVendidasM(ventas) {
+    return ventas.reduce((total, venta) => total + venta.cantidad, 0);
+}
+
+function ventasPorCiudadM(ventas) {
+    return ventas.reduce((ventasPorCiudad, venta) => {
+        if (!ventasPorCiudad[venta.ciudad]) {
+            ventasPorCiudad[venta.ciudad] = [];
+        }
+        ventasPorCiudad[venta.ciudad].push(venta);
+        return ventasPorCiudad;
+    }, {});
+}
+
 module.exports = {
     valorVenta,
     valorVentas,
@@ -62,10 +82,54 @@ module.exports = {
     ventaMayor,
     ticketPromedio,
     ventasporCiudad,
+    totalVendidoM,
+    unidadesVendidasM,
+    ventasPorCiudadM,
+    totalPorCiudad,
+    totalPorCiudadM,
+
 };
 
 if (require.main === module) {
     console.log(ticketPromedio(ventas));
     console.log(ventaMayor(ventas));
     console.log(ventasporCiudad(ventas));
+}
+
+function totalPorCiudad(ventas) {
+    const ventasPorCiudad = {};
+    for (const venta of ventas) {
+        const ciudad = venta.ciudad.trim();
+        if (!ventasPorCiudad[ciudad]) {
+            ventasPorCiudad[ciudad] = 0;
+        }
+        ventasPorCiudad[ciudad] += valorVenta(venta);
+    }
+    return ventasPorCiudad;
+}
+
+function topProductosPorValor(ventas, k) {
+    const totalesPorProducto = {};
+    for (const venta of ventas) {
+        if (!totalesPorProducto[venta.producto]) {
+            totalesPorProducto[venta.producto] = 0;
+        }
+        totalesPorProducto[venta.producto] += valorVenta(venta);
+    }
+    const resultado = Object.entries(totalesPorProducto).map(([producto, valor]) => ({
+        producto,
+        valor,
+    }));
+}
+
+function totalPorCiudadM(ventas) {
+    return ventas.reduce((totales, venta) => {
+        const ciudad = venta.ciudad.trim();
+        
+        if (!totales[ciudad]) {
+            totales[ciudad] = 0;
+        }
+        totales[ciudad] += valorVenta(venta);
+        return totales;
+    }, {});
 }
