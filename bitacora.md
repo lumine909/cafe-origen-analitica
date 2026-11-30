@@ -76,3 +76,52 @@ Se ejecutó `node src\verificar.js` desde la carpeta raíz.
 - `Total por ciudad`: no llegó a comparar; el programa terminó con `ReferenceError: totalPorCiudad is not defined`
 
 La causa observable en el estado actual es que `verificar.js` no importa `totalPorCiudad` ni `totalPorCiudadM` en su desestructuración. Además, `totalPorCiudadM` todavía no está implementado ni exportado en `analitica.js`. El resultado completo no puede confirmarse como “OK” hasta definir y exportar la versión con métodos e importar ambas funciones del par.
+
+# Incidentes reportados por la gerente
+
+## Incidente 1: separación incorrecta de una ciudad por espacios finales
+
+- **Síntoma:** una venta de `"Bogotá"` y otra de `"Bogotá "` aparecen como dos ciudades distintas en el agrupamiento.
+- **Entrada que lo produce:** dos objetos con `ciudad: "Bogotá"` y `ciudad: "Bogotá "`, ambos con `cantidad: 1` y `precio: 84000`.
+- **Hipótesis:** la agrupación usa `venta.ciudad` directamente como clave y no elimina los espacios finales.
+- **Prueba realizada:** se simuló el comportamiento antiguo con una clave sin normalizar:
+
+  ```js
+  const agrupacionAntigua = {};
+  for (const venta of entrada) {
+      agrupacionAntigua[venta.ciudad] =
+          (agrupacionAntigua[venta.ciudad] || 0) + venta.cantidad * venta.precio;
+  }
+  ```
+
+  El resultado fue:
+
+  ```text
+  { 'Bogotá': 84000, 'Bogotá ': 84000 }
+  ```
+
+- **Causa:** faltaba aplicar `.trim()` a `venta.ciudad`, por lo que el espacio final formaba parte de la clave.
+- **Corrección:** `totalPorCiudad` y `totalPorCiudadM` usan `const ciudad = venta.ciudad.trim()` antes de inicializar y acumular.
+- **Prueba de corrección:** con los mismos dos registros ejecutamos `totalPorCiudad(entrada)`. La salida fue `{ 'Bogotá': 168000 }`, es decir, una sola ciudad con el total combinado.
+
+## Incidente 2: el verificador finalizaba por una función no definida
+
+- **Síntoma:** al ejecutar `node src\verificar.js`, los tres primeros indicadores mostraban `OK`, pero el proceso terminaba al comparar “Total por ciudad”.
+- **Entrada que lo produce:** el arreglo completo `ventas` y la llamada `verificarIndicador("Total por ciudad", totalPorCiudad(ventas), totalPorCiudadM(ventas))`.
+- **Hipótesis:** `totalPorCiudadM` no estaba definido ni disponible para `verificar.js`.
+- **Prueba realizada:** se reprodujo el resultado observado al ejecutar el verificador con esa llamada. JavaScript indicó:
+
+  ```text
+  ReferenceError: totalPorCiudadM is not defined
+  ```
+
+- **Causa:** la comparación existía en `verificar.js`, pero faltaba implementar, exportar e importar `totalPorCiudadM`.
+- **Corrección:** se agregó `function totalPorCiudadM(ventas)` con `reduce`, se exportó en `module.exports` y se importó en `verificar.js`.
+- **Prueba de corrección:** se ejecutó nuevamente `node src\verificar.js`. El resultado fue:
+
+  ```text
+  Total vendido: OK
+  Unidades vendidas: OK
+  Ventas por ciudad: OK
+  Total por ciudad: OK
+  ```

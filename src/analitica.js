@@ -87,7 +87,9 @@ module.exports = {
     ventasPorCiudadM,
     totalPorCiudad,
     totalPorCiudadM,
-
+    unidadesPorProducto,
+    topProductosPorValor,
+    ventasDelDia,
 };
 
 if (require.main === module) {
@@ -111,15 +113,18 @@ function totalPorCiudad(ventas) {
 function topProductosPorValor(ventas, k) {
     const totalesPorProducto = {};
     for (const venta of ventas) {
-        if (!totalesPorProducto[venta.producto]) {
-            totalesPorProducto[venta.producto] = 0;
+        const producto = normalizarProducto(venta.producto);
+        if (!totalesPorProducto[producto]) {
+            totalesPorProducto[producto] = 0;
         }
-        totalesPorProducto[venta.producto] += valorVenta(venta);
+        totalesPorProducto[producto] += valorVenta(venta);
     }
-    const resultado = Object.entries(totalesPorProducto).map(([producto, valor]) => ({
-        producto,
-        valor,
-    }));
+    const resultado = Object.entries(totalesPorProducto)
+        .map(([producto, valor]) => ({ producto, valor }))
+        .sort((a, b) => b.valor - a.valor);
+
+    if (!Number.isInteger(k) || k <= 0) return [];
+    return resultado.slice(0, k);
 }
 
 function totalPorCiudadM(ventas) {
@@ -132,4 +137,39 @@ function totalPorCiudadM(ventas) {
         totales[ciudad] += valorVenta(venta);
         return totales;
     }, {});
+}
+
+function normalizarProducto(producto) {
+    const clave = producto.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es-CO');
+    const nombres = {
+        'origen huila 500 g': 'Origen Huila 500 g',
+        'origen narino 250 g': 'Origen Nariño 250 g',
+        'origen sierra 500 g': 'Origen Sierra 500 g',
+        'prensa francesa': 'Prensa Francesa',
+        'molino manual': 'Molino manual',
+    };
+
+    return nombres[clave.normalize('NFD').replace(/[\u0300-\u036f]/g, '')] || producto.trim();
+}
+
+function unidadesPorProducto(ventas) {
+    const unidades = {};
+    for (const venta of ventas) {
+        const producto = normalizarProducto(venta.producto);
+        if (!unidades[producto]) {
+            unidades[producto] = 0;
+        }
+        unidades[producto] += venta.cantidad;
+    }
+    return unidades;
+}
+
+function ventasDelDia(ventas, fecha) {
+    const ventasDelDia = [];
+    for (const venta of ventas) {
+        if (venta.fecha === fecha) {
+            ventasDelDia.push(venta);
+        }
+    }
+    return ventasDelDia;
 }
