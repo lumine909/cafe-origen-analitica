@@ -90,6 +90,13 @@ module.exports = {
     unidadesPorProducto,
     topProductosPorValor,
     ventasDelDia,
+    totalVendidoInstrumentado,
+    ventaMayorInstrumentado,
+    totalPorCiudadInstrumentado,
+    totalVendidoI: totalVendidoInstrumentado,
+    ventaMayorI: ventaMayorInstrumentado,
+    totalPorCiudadI: totalPorCiudadInstrumentado,
+    primeraVenta,
 };
 
 if (require.main === module) {
@@ -172,4 +179,57 @@ function ventasDelDia(ventas, fecha) {
         }
     }
     return ventasDelDia;
+}
+
+function totalVendidoInstrumentado(ventas, contador) {
+    contador.visitas = contador.visitas || 0;
+    contador.comparaciones = contador.comparaciones || 0;
+
+    let total = 0;
+    for (const venta of ventas) {
+        contador.visitas += 1;
+        total += valorVenta(venta);
+    }
+    return total;
+}
+
+function ventaMayorInstrumentado(ventas, contador) {
+    contador.visitas = contador.visitas || 0;
+    contador.comparaciones = contador.comparaciones || 0;
+
+    let mayor = null;
+    for (const venta of ventas) {
+        contador.visitas += 1;
+        if (mayor === null) {
+            mayor = venta;
+        } else {
+            contador.comparaciones += 1;
+            if (valorVenta(venta) > valorVenta(mayor)) {
+                mayor = venta;
+            }
+        }
+    }
+    return mayor;
+}
+
+function totalPorCiudadInstrumentado(ventas, contador) {
+    contador.visitas = contador.visitas || 0;
+    contador.comparaciones = contador.comparaciones || 0;
+
+    const ventasPorCiudad = {};
+    for (const venta of ventas) {
+        contador.visitas += 1;
+        const ciudad = venta.ciudad.trim();
+
+        contador.comparaciones += 1;
+        if (!ventasPorCiudad[ciudad]) {
+            ventasPorCiudad[ciudad] = 0;
+        }
+        ventasPorCiudad[ciudad] += valorVenta(venta);
+    }
+    return ventasPorCiudad;
+}
+
+function primeraVenta(ventas) {
+    return ventas[0] || null;
 }

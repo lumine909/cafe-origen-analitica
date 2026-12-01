@@ -125,3 +125,45 @@ La causa observable en el estado actual es que `verificar.js` no importa `totalP
   Ventas por ciudad: OK
   Total por ciudad: OK
   ```
+
+# Predicción de medición de operaciones
+
+Antes de ejecutar las mediciones se espera que las tres funciones instrumentadas sean lineales:
+
+- `totalVendidoInstrumentado`: visita cada elemento una vez. Si `n` se multiplica por 10, las operaciones deberían multiplicarse aproximadamente por 10.
+- `ventaMayorInstrumentado`: visita cada elemento una vez y compara desde la segunda venta. Si `n` se multiplica por 10, las visitas deberían multiplicarse por 10 y las comparaciones deberían acercarse a `n - 1`, por lo que también crecerían aproximadamente 10 veces.
+- `totalPorCiudadInstrumentado`: visita cada elemento una vez y realiza una comparación de clave por elemento. Si `n` se multiplica por 10, las visitas y comparaciones deberían multiplicarse aproximadamente por 10.
+- `primeraVenta`: accede directamente al índice `0`; no debería recorrer el arreglo. Si `n` se multiplica por 10, su número de operaciones debería permanecer en 1.
+
+# Resultados de la medición
+
+Se ejecutó `node src\medir.js` con datos generados por `generarVentas(n)`. Para separar operaciones se contaron visitas y comparaciones; la columna principal muestra la suma de ambas.
+
+| n | totalVendido | ventaMayor (operaciones; visitas/comparaciones) | totalPorCiudad (operaciones; visitas/comparaciones) | primeraVenta |
+|---:|---:|---:|---:|---:|
+| 100 | 100 | 199 (100/99) | 200 (100/100) | 1 |
+| 1000 | 1000 | 1999 (1000/999) | 2000 (1000/1000) | 1 |
+| 10000 | 10000 | 19999 (10000/9999) | 20000 (10000/10000) | 1 |
+| 100000 | 100000 | 199999 (100000/99999) | 200000 (100000/100000) | 1 |
+
+Al pasar de cada tamaño al siguiente, que es multiplicar `n` por 10:
+
+- `totalVendidoInstrumentado` crece de 100 a 100.000; sus operaciones se multiplican aproximadamente por 10 en cada paso.
+- `ventaMayorInstrumentado` pasa de 199 a 199.999 operaciones. Sus visitas siguen siendo `n` y sus comparaciones `n - 1`, por lo que crece aproximadamente de forma lineal.
+- `totalPorCiudadInstrumentado` pasa de 200 a 200.000 operaciones. Las visitas son `n` y las comparaciones también son `n`, por lo que también crece aproximadamente de forma lineal.
+- `primeraVenta` realiza siempre 1 operación, tanto con 100 como con 100.000 ventas.
+
+Las mediciones confirmaron la predicción: las tres funciones que recorren el arreglo tienen complejidad aproximadamente lineal (`O(n)`), mientras que `primeraVenta` tiene complejidad constante (`O(1)`).
+
+## Comparación entre predicción y resultado
+
+La predicción coincidió con los conteos de las cuatro entradas: al aumentar `n` diez veces, las funciones que recorren las ventas aumentan sus operaciones aproximadamente diez veces. No aparece crecimiento cuadrático en ninguna de estas implementaciones.
+
+| Función | Clasificación | Justificación en el código | Evidencia medida |
+|---|---|---|---|
+| `totalVendidoInstrumentado` | `O(n)` | Tiene un solo `for...of` que visita cada venta una vez y suma su valor; no hay otro ciclo anidado. | 100, 1.000, 10.000 y 100.000 visitas para esos mismos valores de `n`. |
+| `ventaMayorInstrumentado` | `O(n)` | Recorre las ventas una vez. Después de la primera, hace una comparación por venta; no vuelve a recorrer el arreglo dentro del ciclo. | 199, 1.999, 19.999 y 199.999 operaciones (`n` visitas + `n - 1` comparaciones). |
+| `totalPorCiudadInstrumentado` | `O(n)` | Tiene un solo ciclo, con una visita y una comprobación de clave por venta. | 200, 2.000, 20.000 y 200.000 operaciones (`n` visitas + `n` comparaciones). |
+| `primeraVentaInstrumentada` | `O(1)` | Accede directamente a `ventas[0]`; el tamaño del arreglo no cambia la cantidad de accesos. | 1 operación para los cuatro tamaños, de 100 a 100.000. |
+
+`O(n²)` describiría una función con trabajo proporcional a `n × n`, por ejemplo dos ciclos que recorren todas las ventas, uno dentro del otro. El código medido no tiene esos ciclos anidados y sus conteos no se multiplican por 100 cuando `n` se multiplica por 10; por eso ninguna de las cuatro funciones medidas se clasifica como `O(n²)`.
