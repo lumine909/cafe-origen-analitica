@@ -269,3 +269,150 @@ Dejo `totalCiudadUnaPasada` como la opción operativa recomendada para consultas
 **Observación del revisor independiente:** no encontró problemas significativos en las complejidades, las proyecciones ni el plan de optimización del informe.
 
 **Respuesta:** agradezco la revisión. Mantengo el análisis y las recomendaciones; como precisión para los lectores, el informe indica que la proyección de `topProductosPorValor` usa el catálogo fijo de cinco productos del generador y no representa el peor caso cuando la cantidad de productos distintos crece con `n`.
+
+# Optimización de clientes recurrentes: Set y Map
+
+## 1. Entender
+
+- **Entrada:** arreglo de ventas; cada registro tiene un identificador de cliente en `venta.cliente`.
+- **Salida:** arreglo de identificadores únicos de clientes con más de una compra.
+- **Restricciones:** debe funcionar con arreglos vacíos y clientes únicos, conservar una sola aparición de cada recurrente y procesar 100.000 ventas en menos de un segundo. El orden no es parte de la comparación: las pruebas ordenan los resultados antes de compararlos.
+
+## 2. Ejemplos y casos borde
+
+| Ventas (clientes en orden) | Recurrentes esperados |
+|---|---|
+| `[]` | `[]` |
+| `[A]` | `[]` |
+| `[A, B, C]` | `[]` |
+| `[A, A]` | `[A]` |
+| `[A, B, A, C, B]` | `[A, B]` |
+| Día 1 (12 ventas) | `[C01, C02, C03]` |
+
+Las pruebas comparan las tres implementaciones con los datos del Día 1 y con un arreglo de 5.000 ventas generado. En ambos conjuntos se ordenan los arreglos devueltos antes de verificar que contienen los mismos clientes.
+
+## 3. Fuerza bruta
+
+`clientesRecurrentes` es la versión de referencia: compara cada venta con todas las ventas posteriores mediante dos ciclos anidados. Para `n` ventas hace exactamente `n(n−1)/2` comparaciones, por lo que su tiempo es `O(n²)`. El `Set` que almacena la salida ocupa `O(u)` memoria, donde `u` es la cantidad de clientes distintos. La repetición de comparaciones de parejas es el trabajo que se elimina.
+
+## 4. Optimizar
+
+Hay dos recorridos lineales posibles, ambos con acceso esperado constante a sus estructuras:
+
+- **Set:** `clientesVistos` registra clientes encontrados. Si `has(cliente)` ya es verdadero, `clientesRecurrentes` agrega ese cliente al segundo Set. Los Sets impiden duplicados y no hace falta volver a comparar parejas.
+- **Map:** `comprasPorCliente` usa `has`, `get` y `set` para guardar la frecuencia de compra por cliente. Una pasada sobre ese Map recoge las entradas con frecuencia mayor que uno.
+
+Cada opción tarda `O(n)` esperado y usa `O(u)` memoria adicional. Se acepta usar memoria proporcional al número de clientes distintos para bajar el costo temporal de cuadrático a lineal.
+
+## 5. Implementar
+
+Se mantienen las tres variantes para comparar enfoques: `clientesRecurrentes` (fuerza bruta), `clientesRecurrentesSet` y `clientesRecurrentesMap`; esta última obtiene sus frecuencias llamando a `comprasPorCliente`. Las dos versiones nuevas y el conteo Map están exportados desde `src/analitica.js`. El script `src/medir-clientes.js` mide con `console.time` y `console.timeEnd`; excluye la generación de las ventas de los tiempos.
+
+## 6. Probar y medir
+
+`node src\analitica.test.js` verifica que las tres versiones devuelven los mismos clientes ordenados con los 12 registros del Día 1, con arreglos vacíos/pequeños y con 5.000 ventas generadas. También verifica los conteos de compras del Día 1. `node src\verificar.js` sigue pasando.
+
+| n | Original `O(n²)` | Set `O(n)` esperado | Map `O(n)` esperado |
+|---:|---:|---:|---:|
+| 1.000 | 4,313 ms | 0,726 ms | 0,274 ms |
+| 10.000 | 377,664 ms | 1,483 ms | 1,076 ms |
+| 100.000 | No ejecutado: aproximadamente 5.000 millones de comparaciones | 17,938 ms | 16,641 ms |
+
+La columna Map mide `clientesRecurrentesMap`, que construye los conteos y luego extrae los recurrentes. `comprasPorCliente` por sí sola tardó 0,238 ms, 0,934 ms y 10,403 ms para 1.000, 10.000 y 100.000 ventas, respectivamente. Los tiempos dependen de la máquina y de los datos aleatorios del generador; en la ejecución registrada, ambas versiones optimizadas procesaron 100.000 ventas en menos de un segundo. La versión original se midió hasta 10.000, suficiente para observar su crecimiento y evitar una ejecución innecesariamente larga.
+
+### Intercambio entre tiempo y memoria
+
+Las versiones Set y Map guardan información temporal por cliente único: el Set conserva vistos y recurrentes, mientras que el Map conserva una frecuencia por cliente y el resultado final. Su memoria adicional es `O(u)` (peor caso `O(n)`), frente al arreglo de salida `O(u)` de la fuerza bruta. Se consume más memoria auxiliar que el mínimo necesario para comparar parejas, pero se evita el trabajo `O(n²)` y se reduce a `O(n)` esperado. Para este marketplace, el intercambio favorece cumplir el límite de respuesta de un segundo.
+
+# Análisis de campaña de fin de año
+
+## Catálogo de tarjetas regalo
+
+El catálogo está representado en `src/catalogo.js` como objetos `{ nombre, precio }`, con los ocho productos y precios solicitados.
+
+## Combo de regalo: fuerza bruta y Map
+
+`comboRegaloFuerzaBruta(catalogo, valor)` prueba cada pareja de índices `i < j`, de modo que no puede elegir dos veces el mismo registro. Devuelve los dos objetos si sus precios suman el valor, o `null` si no hay pareja. En el peor caso compara `m(m−1)/2` pares para un catálogo de `m` productos: tiempo `O(m²)` y espacio auxiliar `O(1)`.
+
+`comboRegalo(catalogo, valor)` es la versión optimizada y recorre el catálogo una sola vez. Para cada producto consulta en el Map si ya vio el complemento `valor - precio`; si lo encuentra, devuelve el producto guardado y el actual. Si no, guarda el objeto por precio. La búsqueda/inserción del Map es `O(1)` esperado, por lo que tarda `O(m)` esperado y usa `O(m)` memoria en el peor caso para los precios vistos. Se conserva `comboRegaloMap` como alias, y ambas versiones se comparan con la referencia `comboRegaloFuerzaBruta`.
+
+| Valor objetivo | Resultado esperado |
+|---:|---|
+| $87.000 | Origen Huila 500 g ($42.000) + Origen Sierra 500 g ($45.000) |
+| $61.000 | Origen Nariño 250 g ($26.000) + Taza de cerámica ($35.000) |
+| $50.000 | `null` (sin pareja) |
+| Catálogo vacío | `null` |
+| Un producto de $42.000 buscando $84.000 | `null` (no se puede reutilizar el mismo producto) |
+
+### Traza de `comboRegaloMap` para $87.000
+
+El Map se muestra como `precio → nombre`; el orden del catálogo es el de `src/catalogo.js`.
+
+| Paso | Producto actual | Complemento buscado | ¿Está en el Map? | Acción |
+|---:|---|---:|---|---|
+| 1 | Origen Nariño 250 g ($26.000) | $61.000 | No | Guardar $26.000 → Origen Nariño 250 g |
+| 2 | Origen Huila 500 g ($42.000) | $45.000 | No | Guardar $42.000 → Origen Huila 500 g |
+| 3 | Origen Sierra 500 g ($45.000) | $42.000 | Sí | Devolver Huila 500 g + Sierra 500 g; detener el recorrido |
+
+Así se encuentra la combinación en tres iteraciones, sin probar todas las parejas.
+
+## Producto estrella por ciudad
+
+`productoEstrellaPorCiudad(ventas)` devuelve un `Map` de ciudad normalizada a nombre normalizado del producto más frecuente. Una pasada crea un Map por ciudad con las frecuencias de cada producto; una segunda pasada por esas frecuencias selecciona el máximo. Se normalizan ciudades y productos para agrupar diferencias de mayúsculas, espacios y tildes; por eso las claves de ciudad son minúsculas y sin tildes, por ejemplo `bogota`.
+
+En un empate gana el producto que apareció primero en las ventas de esa ciudad. Los Maps conservan el orden de inserción y la selección solo reemplaza al máximo cuando encuentra una frecuencia estrictamente mayor. Con ventas vacías devuelve un Map vacío.
+
+Tiempo esperado `O(n)` y espacio `O(n)`: el conteo recorre `n` ventas y el total de pares ciudad-producto distintos en los Maps no puede exceder `n`. La pasada para hallar cada máximo recorre esas mismas entradas como máximo una vez.
+
+Con los 12 registros del Día 1, el resultado esperado es:
+
+| Ciudad normalizada | Producto estrella | Motivo |
+|---|---|---|
+| `medellin` | Origen Huila 500 g | 2 apariciones |
+| `bogota` | Origen Nariño 250 g | 2 apariciones |
+| `cali` | Prensa Francesa | Empate con una aparición; fue la primera en esa ciudad |
+| `pereira` | Origen Huila 500 g | 1 aparición |
+
+## Primer cliente con una sola compra
+
+`primerClienteUnico(ventas)` hace exactamente dos recorridos. En el primero, un Map cuenta las compras por cliente; en el segundo, examina las ventas en orden y devuelve el primer cliente cuyo conteo es 1. Si no existe, devuelve `null`. El Día 1 devuelve `C04`.
+
+Su tiempo esperado es `O(n)` y su espacio auxiliar `O(u)`, donde `u` es el número de clientes distintos. La prueba cubre Día 1, entrada vacía y el caso en que todos los clientes tienen compras repetidas.
+
+## Complejidades de los algoritmos de campaña
+
+| Función | Tiempo | Espacio adicional | Justificación |
+|---|---|---|---|
+| `comboRegaloFuerzaBruta` | `O(m²)` | `O(1)` | Prueba todos los pares del catálogo. |
+| `comboRegalo` (`comboRegaloMap`) | `O(m)` esperado | `O(m)` | Una pasada y un Map de precios vistos. |
+| `productoEstrellaPorCiudad` | `O(n)` esperado | `O(n)` | Cuenta y luego selecciona el máximo usando Maps anidados. |
+| `primerClienteUnico` | `O(n)` esperado | `O(u)` | Un conteo Map y una segunda pasada en orden. |
+
+Las operaciones de Map tienen costo constante esperado; por ello, el conteo y las búsquedas por clave hacen lineales los tres algoritmos optimizados respecto al tamaño de su entrada. Las pruebas en `src/analitica.test.js` verifican combinaciones de $87.000 y $61.000, ausencia de combinación, catálogo vacío, empates, ventas vacías y los resultados del Día 1.
+
+# Cierre de semana: 12 MiniRetos
+
+| MiniReto | Qué se construyó | Estrategia aplicada |
+|---:|---|---|
+| 1 | Modelo de ventas del Día 1 y diccionario de campos. | Inspeccionar la forma de los registros y definir entradas verificables antes de programar. |
+| 2 | Valor monetario de cada venta. | Reducir la operación a `cantidad × precio` y reutilizarla en los cálculos. |
+| 3 | Total vendido, unidades y ticket promedio. | Recorrido con acumuladores; caso vacío para evitar dividir entre cero. |
+| 4 | Venta de mayor valor. | Recorrido lineal manteniendo solo el máximo actual; comprobar una venta y arreglo vacío. |
+| 5 | Agrupamientos por ciudad y total por ciudad. | Acumular por clave; `trim` para evitar separar ciudades por espacios accidentales. |
+| 6 | Equivalentes con ciclos y métodos de arreglos, más verificador. | Implementar ambas expresiones y comparar resultados con `isDeepStrictEqual`. |
+| 7 | Ranking de productos por valor. | Contar ingresos por producto, convertir el acumulado en una lista y ordenar por valor. |
+| 8 | Reporte de consola v0.1. | Integrar funciones en secciones legibles, dar formato COP y conservar resúmenes diarios. |
+| 9 | Mediciones de visitas/comparaciones y análisis Big O. | Instrumentar operaciones por iteración y contrastar el crecimiento al cambiar `n`. |
+| 10 | Clientes recurrentes por fuerza bruta y traza de pares. | Probar todos los pares; derivar `n(n−1)/2` y reconocer el doble ciclo `O(n²)`. |
+| 11 | Versiones de clientes recurrentes con Set y Map. | Reemplazar búsquedas repetidas por `has`/`add` y conteos Map; aceptar espacio `O(u)` para reducir tiempo a `O(n)` esperado. |
+| 12 | Suma por ciudad con cadena y una pasada, y análisis de memoria. | Comparar claridad declarativa con un acumulador de una pasada; quitar factores constantes en tiempo y minimizar arreglos auxiliares. |
+
+## Entrega v1.0
+
+El reporte final incorpora las optimizaciones y cinco análisis de campaña: clientes recurrentes, producto estrella por ciudad, combo de tarjeta regalo, primer cliente único y mejor semana. `src/reporte.js` acepta Día 1 por defecto (`node src/reporte.js`) o una cantidad de ventas generadas (`node src/reporte.js 100000`). El generador distribuye fechas durante una temporada de 90 días para hacer significativo el resumen semanal.
+
+La comparación de procesos completos contra el reporte histórico v0.1 está en `RENDIMIENTO.md`. Con 100.000 ventas, la v1.0 tarda aproximadamente 1,12 s en la medición registrada y muestra más análisis; ninguna función cuadrática de referencia se llama desde el reporte. Las pruebas de analítica, generador y verificador deben pasar antes del lanzamiento.
+
+## Estado del historial Git
+
+El historial recibido contiene hitos versionados para datos, funciones analíticas, pruebas, ciudades, ranking, reporte v0.1, complejidad y versión 0.2, pero no doce commits claramente identificados, uno por cada MiniReto. Se documentan los doce aprendizajes arriba sin reescribir ni fabricar retrospectivamente commits que no existían. El lanzamiento v1.0 se registra como un nuevo commit separado; no se publica ningún cambio remoto.

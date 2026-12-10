@@ -17,6 +17,8 @@ for (const n of [0, 1, 3, 12, 30]) {
     for (const venta of ventas) {
         assert.equal(typeof venta.id, 'number');
         assert.equal(typeof venta.fecha, 'string');
+        assert.match(venta.fecha, /^\d{4}-\d{2}-\d{2}$/);
+        assert.ok(venta.fecha >= '2026-09-01' && venta.fecha <= '2026-11-29');
         assert.match(venta.cliente, /^C\d{2}$/);
         assert.equal(typeof venta.producto, 'string');
         assert.equal(typeof venta.ciudad, 'string');

@@ -7,6 +7,8 @@ const productos = [
 ];
 
 const ciudades = ['Medellin', 'Bogota', 'Cali', 'Pereira', 'Bogotá'];
+const fechaInicio = Date.UTC(2026, 8, 1);
+const diasDeTemporada = 90;
 
 function enteroAleatorio(minimo, maximo) {
     return Math.floor(Math.random() * (maximo - minimo + 1)) + minimo;
@@ -27,9 +29,12 @@ function generarVentas(n) {
 
     return Array.from({ length: n }, (_, indice) => {
         const producto = elegir(productos);
+        const fecha = new Date(
+            fechaInicio + enteroAleatorio(0, diasDeTemporada - 1) * 24 * 60 * 60 * 1000,
+        ).toISOString().slice(0, 10);
         return {
             id: indice + 1,
-            fecha: '2026-09-01',
+            fecha,
             cliente: elegir(clientes),
             producto: producto.nombre,
             ciudad: elegir(ciudades),
