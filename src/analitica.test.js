@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { ventas } = require('./datos');
+const { generarVentas } = require('./generador');
 const {
     valorVenta,
     valorVentas,
@@ -8,6 +9,9 @@ const {
     ventaMayor,
     ticketPromedio,
     ventasporCiudad,
+    clientesRecurrentes,
+    totalCiudadCadena,
+    totalCiudadUnaPasada,
 } = require('./analitica');
 
 const unaVenta = [ventas[0]];
@@ -47,5 +51,17 @@ assert.deepEqual(
 );
 assert.deepEqual(ventasporCiudad(unaVenta), { Medellin: [ventas[0]] });
 assert.deepEqual(ventasporCiudad(sinVentas), {});
+
+assert.deepEqual(clientesRecurrentes(ventas), ['C01', 'C02', 'C03']);
+assert.deepEqual(clientesRecurrentes(unaVenta), []);
+assert.deepEqual(clientesRecurrentes(sinVentas), []);
+
+const ventasGeneradas = generarVentas(10000);
+for (const ciudad of ['Bogota', 'Medellin', 'Cali', 'Pereira']) {
+    assert.equal(
+        totalCiudadCadena(ventasGeneradas, ciudad),
+        totalCiudadUnaPasada(ventasGeneradas, ciudad),
+    );
+}
 
 console.log('Pruebas correctas: cada función se verificó con los tres casos.');

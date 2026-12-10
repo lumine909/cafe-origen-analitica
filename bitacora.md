@@ -167,3 +167,105 @@ La predicción coincidió con los conteos de las cuatro entradas: al aumentar `n
 | `primeraVentaInstrumentada` | `O(1)` | Accede directamente a `ventas[0]`; el tamaño del arreglo no cambia la cantidad de accesos. | 1 operación para los cuatro tamaños, de 100 a 100.000. |
 
 `O(n²)` describiría una función con trabajo proporcional a `n × n`, por ejemplo dos ciclos que recorren todas las ventas, uno dentro del otro. El código medido no tiene esos ciclos anidados y sus conteos no se multiplican por 100 cuando `n` se multiplica por 10; por eso ninguna de las cuatro funciones medidas se clasifica como `O(n²)`.
+
+# Clientes recurrentes
+
+`clientesRecurrentes(ventas)` devuelve los identificadores de clientes que aparecen en más de una venta. Se probó con los 12 registros del Día 1 y devuelve `['C01', 'C02', 'C03']`; con cero o una venta devuelve `[]`.
+
+## Traza manual con 5 ventas
+
+Entrada de clientes en orden: `[A, B, A, C, B]`. Se comparan todos los pares una sola vez (`i < j`). Cuando coinciden, se agrega el cliente al conjunto de recurrentes:
+
+| Comparación | Pareja de índices | Clientes comparados | ¿Coinciden? | Recurrentes acumulados |
+|---:|---|---|---|---|
+| 1 | (0, 1) | A, B | No | `[]` |
+| 2 | (0, 2) | A, A | Sí | `[A]` |
+| 3 | (0, 3) | A, C | No | `[A]` |
+| 4 | (0, 4) | A, B | No | `[A]` |
+| 5 | (1, 2) | B, A | No | `[A]` |
+| 6 | (1, 3) | B, C | No | `[A]` |
+| 7 | (1, 4) | B, B | Sí | `[A, B]` |
+| 8 | (2, 3) | A, C | No | `[A, B]` |
+| 9 | (2, 4) | A, B | No | `[A, B]` |
+| 10 | (3, 4) | C, B | No | `[A, B]` |
+
+Con 5 ventas se hacen 10 comparaciones. Para `n` ventas, el primer registro se compara con `n - 1` posteriores, el segundo con `n - 2`, y así hasta el penúltimo con 1:
+
+`(n - 1) + (n - 2) + ... + 1 = n(n - 1) / 2`.
+
+Por lo tanto, esta implementación hace exactamente `n(n - 1) / 2` comparaciones entre clientes y su complejidad es `O(n²)`.
+
+## Tiempo de ejecución y crecimiento
+
+Se midió `clientesRecurrentes` con `console.time` y `console.timeEnd`, usando `generarVentas(n)` y la implementación actual, que compara todos los pares y guarda resultados en un `Set`.
+
+| n | Comparaciones entre pares `n(n - 1) / 2` | Tiempo medido |
+|---:|---:|---:|
+| 1.000 | 499.500 | 4,445 ms |
+| 2.000 | 1.999.000 | 12,331 ms |
+| 4.000 | 7.998.000 | 54,395 ms |
+| 8.000 | 31.996.000 | 271,585 ms |
+| 16.000 | 127.992.000 | 1,089 s |
+
+Los arreglos se generaron antes de iniciar cada temporizador, así el tiempo registrado corresponde a `clientesRecurrentes`. Al duplicar `n`, el número exacto de comparaciones se aproxima a cuadruplicarse. En esta ejecución los tiempos crecieron 2,77, 4,41, 4,99 y 4,01 veces, respectivamente. El tiempo real puede variar por el calentamiento de Node.js y las condiciones de ejecución; el conteo `n(n - 1) / 2` confirma el crecimiento `O(n²)`.
+
+### Costo oculto de `recurrentes.includes`
+
+`Array.prototype.includes` busca recorriendo el arreglo hasta hallar el elemento o llegar al final, por lo que cuesta `O(r)` si `r` es la cantidad de clientes recurrentes ya encontrados. Si se llama a `recurrentes.includes(cliente)` dentro del doble ciclo, en el peor caso puede añadir hasta `O(n)` trabajo a cada una de las `O(n²)` comparaciones, y llevar el algoritmo a `O(n³)`.
+
+La implementación actual no usa `recurrentes.includes`: almacena identificadores en un `Set` y usa `Set.add`, cuya consulta/inserción tiene costo promedio constante. Así se evita ese recorrido adicional y la complejidad se mantiene en `O(n²)`, determinada por la comparación de todos los pares.
+
+# Total vendido para una ciudad: cadena de métodos vs. una pasada
+
+Se agregaron dos implementaciones que normalizan ciudad quitando espacios extremos/repetidos, ignorando mayúsculas y diferencias de tildes. Por eso, por ejemplo, `Bogota` y `Bogotá` se consultan como la misma ciudad.
+
+- `totalCiudadCadena(ventas, ciudad)` aplica `map` para normalizar la ciudad de cada registro, `filter` para seleccionar la ciudad, otro `map` para calcular el valor de cada venta seleccionada y `reduce` para sumarlos.
+- `totalCiudadUnaPasada(ventas, ciudad)` normaliza la ciudad consultada y recorre `ventas` con un único `for...of`; compara cada ciudad y suma el valor cuando coincide.
+
+Se verificaron ambas con 10.000 ventas de `generarVentas(10000)` para Bogota, Medellin, Cali y Pereira; en cada caso devolvieron el mismo total.
+
+| Versión | Recorridos del arreglo original | Recorridos de resultados filtrados | Arreglos nuevos | Tiempo | Espacio auxiliar |
+|---|---:|---:|---:|---|---|
+| Cadena (`map` → `filter` → `map` → `reduce`) | 2 (`map` y `filter`, ambos revisan las `n` entradas) | 2 (`map` y `reduce`, sobre las `m` coincidencias) | 3 (`map`, `filter` y el segundo `map`) | `O(n)` | `O(n)` |
+| Una pasada | 1 (visita las `n` entradas) | 0 | 0 | `O(n)` | `O(1)` |
+
+La cadena de métodos no es cuadrática: sus métodos recorren arreglos de forma secuencial, de modo que el trabajo total es como máximo proporcional a `n`. La versión de una pasada también tarda `O(n)`, pero evita dos arreglos temporales, dos pasos sobre coincidencias y reduce el espacio extra a constante.
+
+## Por qué ambas versiones tardan O(n)
+
+En `totalCiudadCadena`, `map` y `filter` recorren las `n` ventas, y el segundo `map` y `reduce` recorren las `m` coincidencias (`0 ≤ m ≤ n`). El trabajo es `n + n + m + m`, como máximo `4n`; aunque son cuatro recorridos secuenciales, al simplificar Big O se eliminan los factores constantes: `O(4n) = O(n)`. La versión de una pasada hace un recorrido de `n`, por lo que también es `O(n)`. Repetir un número fijo de recorridos no vuelve cuadrático el algoritmo; para `O(n²)` se requiere trabajo proporcional a `n × n`, por ejemplo comparar cada venta con todas las demás.
+
+## Complejidad espacial de las funciones del motor
+
+La tabla clasifica el espacio adicional en el peor caso según `n`, la cantidad de ventas. Se excluye la entrada recibida y se incluye la memoria de las estructuras que la función devuelve. `c`, `p` y `u` indican respectivamente la cantidad de ciudades, productos y clientes distintos; cada una puede crecer hasta `n`.
+
+| Función | Espacio | Motivo |
+|---|---|---|
+| `valorVenta`, `valorVentas`, `totalVendido`, `unidadesVendidas` | `O(1)` | Operan con números y un acumulador; no crean estructuras que crezcan con `n`. |
+| `ventaMayor`, `ticketPromedio` | `O(1)` | Conservan una referencia a la venta mayor o unos pocos valores escalares. `ticketPromedio` delega en `valorVentas`, que también usa espacio constante. |
+| `totalVendidoM`, `unidadesVendidasM` | `O(1)` | Sus `reduce` mantienen un acumulador numérico. |
+| `primeraVenta` | `O(1)` | Devuelve una referencia al primer registro, sin copiarlo. |
+| `totalVendidoInstrumentado` / `totalVendidoI` | `O(1)` | Actualiza el acumulador y los campos fijos del contador recibido. |
+| `ventaMayorInstrumentado` / `ventaMayorI` | `O(1)` | Mantiene una referencia y dos contadores de tamaño fijo. |
+| `totalPorCiudad`, `totalPorCiudadM` | `O(c)`, hasta `O(n)` | Devuelven un objeto con un total por cada ciudad distinta. No son `O(1)`: en el peor caso hay `n` ciudades. |
+| `totalPorCiudadInstrumentado` / `totalPorCiudadI` | `O(c)`, hasta `O(n)` | El objeto acumulador contiene una propiedad por ciudad distinta; el contador recibido ocupa espacio fijo. |
+| `ventasporCiudad`, `ventasPorCiudadM` | `O(n)` | El resultado agrupa todas las ventas y conserva una referencia a cada registro en sus arreglos. |
+| `unidadesPorProducto` | `O(p)`, hasta `O(n)` | Devuelve un objeto con una entrada por producto distinto. |
+| `topProductosPorValor` | `O(p)`, hasta `O(n)` | El objeto de totales y los arreglos de `Object.entries`, `map` y `slice` crecen con los productos distintos. `slice` devuelve hasta `min(k, p)` elementos. |
+| `ventasDelDia` | `O(n)` | El arreglo de resultados puede contener todas las ventas si todas coinciden con la fecha. |
+| `clientesRecurrentes` | `O(u)`, hasta `O(n)` | El `Set` y el arreglo final pueden contener hasta un identificador por cliente distinto. |
+| `totalCiudadCadena` | `O(n)` | Crea tres arreglos intermedios (`map`, `filter`, `map`), cada uno de tamaño máximo `n`; `reduce` solo usa un acumulador. |
+| `totalCiudadUnaPasada` | `O(1)` respecto a `n` | Mantiene el total y la ciudad normalizada; no crea colecciones proporcionales a la cantidad de ventas. |
+| `normalizarProducto`, `normalizarCiudad` | `O(L)` respecto al texto | La normalización crea cadenas temporales proporcionales a la longitud `L` del nombre. Si los campos de texto tienen longitud acotada, es `O(1)` respecto a `n`. |
+
+En síntesis, las funciones que solo calculan o actualizan valores escalares usan memoria adicional `O(1)`. Las funciones que crean objetos o arreglos por ciudad, producto, cliente o venta necesitan espacio proporcional a esas colecciones. En particular, `totalPorCiudad` puede guardar un valor por cada ciudad distinta y `topProductosPorValor` necesita estructuras proporcionales a la cantidad de productos distintos; ninguna de las dos tiene espacio constante en el peor caso.
+
+## Decisión de implementación para `totalCiudad`
+
+Dejo `totalCiudadUnaPasada` como la opción operativa recomendada para consultas por ciudad: ambas versiones tienen tiempo `O(n)`, pero la de una pasada usa espacio adicional `O(1)` y no crea arreglos temporales. Mantengo `totalCiudadCadena` disponible como versión de referencia didáctica, porque sus pasos (`map`, `filter`, `map`, `reduce`) hacen explícita la transformación y son fáciles de leer. La elección favorece recursos para el uso normal sin perder la comparación pedagógica.
+
+## Revisión del informe
+
+**Observación del revisor independiente:** no encontró problemas significativos en las complejidades, las proyecciones ni el plan de optimización del informe.
+
+**Respuesta:** agradezco la revisión. Mantengo el análisis y las recomendaciones; como precisión para los lectores, el informe indica que la proyección de `topProductosPorValor` usa el catálogo fijo de cinco productos del generador y no representa el peor caso cuando la cantidad de productos distintos crece con `n`.

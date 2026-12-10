@@ -97,6 +97,9 @@ module.exports = {
     ventaMayorI: ventaMayorInstrumentado,
     totalPorCiudadI: totalPorCiudadInstrumentado,
     primeraVenta,
+    clientesRecurrentes,
+    totalCiudadCadena,
+    totalCiudadUnaPasada,
 };
 
 if (require.main === module) {
@@ -232,4 +235,53 @@ function totalPorCiudadInstrumentado(ventas, contador) {
 
 function primeraVenta(ventas) {
     return ventas[0] || null;
+}
+
+function clientesRecurrentes(ventas) {
+    const clientesEncontrados = new Set();
+
+    for (let i = 0; i < ventas.length; i += 1) {
+        for (let j = i + 1; j < ventas.length; j += 1) {
+            if (ventas[i].cliente === ventas[j].cliente) {
+                clientesEncontrados.add(ventas[i].cliente);
+            }
+        }
+    }
+
+    return [...clientesEncontrados];
+}
+
+function normalizarCiudad(ciudad) {
+    return ciudad
+        .trim()
+        .replace(/\s+/g, ' ')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase('es-CO');
+}
+
+function totalCiudadCadena(ventas, ciudad) {
+    const ciudadNormalizada = normalizarCiudad(ciudad);
+
+    return ventas
+        .map((venta) => ({
+            ciudad: normalizarCiudad(venta.ciudad),
+            registro: venta,
+        }))
+        .filter((entrada) => entrada.ciudad === ciudadNormalizada)
+        .map((entrada) => valorVenta(entrada.registro))
+        .reduce((total, valor) => total + valor, 0);
+}
+
+function totalCiudadUnaPasada(ventas, ciudad) {
+    const ciudadNormalizada = normalizarCiudad(ciudad);
+    let total = 0;
+
+    for (const venta of ventas) {
+        if (normalizarCiudad(venta.ciudad) === ciudadNormalizada) {
+            total += valorVenta(venta);
+        }
+    }
+
+    return total;
 }
